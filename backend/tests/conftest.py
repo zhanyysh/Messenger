@@ -1,9 +1,14 @@
+import os
 import sys
 from pathlib import Path
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
+
+# Disable rate limiting by default so the suite can hammer endpoints freely.
+# Individual tests that exercise the limiter re-enable it explicitly.
+os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:

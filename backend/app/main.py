@@ -3,11 +3,20 @@ import os
 from app.api.v1.api import api_router
 from app.api.v1.endpoints import websockets
 from app.core.config import settings
+from app.core.rate_limit import limiter
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 app = FastAPI(title="Wazzup API")
+
+# Rate limiting: register the limiter and a handler that returns HTTP 429.
+# The handler runs inside the middleware stack, so the CORS middleware below
+# still adds the appropriate headers to the 429 response.
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 cors_origins = ["*"]
 if settings.BACKEND_CORS_ORIGINS.strip() != "*":

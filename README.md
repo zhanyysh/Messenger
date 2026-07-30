@@ -15,6 +15,7 @@ Wazzup is a minimal real-time messaging application. It includes user accounts, 
 - File and image uploads (Cloudinary in production)
 - WebSocket real-time events for new messages and typing indicators
 - Unread message counts per-chat
+- Rate limiting to protect against brute-force logins, signup spam, upload/AI abuse and WebSocket message flooding
 - REST API and Pydantic models for clear contracts
 
 ## Tech stack
@@ -54,6 +55,7 @@ npm run dev
 Notes:
 - Local backend serves uploaded files from `./backend/uploads/` (development only). In production the backend uploads files to Cloudinary — set `CLOUDINARY_URL` or `CLOUDINARY_*` env vars.
 - Configure environment variables in `backend/.env` or Cloud Run settings: `DATABASE_URL`, `SECRET_KEY`, `CLOUDINARY_URL` (or `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_CLOUD_NAME`).
+- Rate limiting is on by default and tunable via env vars: `RATE_LIMIT_ENABLED` (set `false` to disable), `RATE_LIMIT_LOGIN`, `RATE_LIMIT_REGISTER`, `RATE_LIMIT_UPLOAD`, `RATE_LIMIT_AI` (limit strings like `5/minute`), and `WS_MESSAGE_RATE_LIMIT` / `WS_TYPING_RATE_LIMIT` / `WS_RATE_LIMIT_WINDOW_SECONDS` for WebSocket flood control. Limits are per-client-IP (proxy `X-Forwarded-For` aware) and stored in-memory per instance; use a shared store (e.g. Redis) if you run multiple backend instances and need global limits.
 
 ## Live website
 

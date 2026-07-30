@@ -6,9 +6,10 @@ import cloudinary
 import cloudinary.uploader
 from app.api import deps
 from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.models.user import User
 from app.schemas.media import MediaResponse
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 
 router = APIRouter()
 
@@ -39,7 +40,9 @@ def configure_cloudinary():
 
 
 @router.post("/", response_model=MediaResponse)
+@limiter.limit(settings.RATE_LIMIT_UPLOAD)
 async def upload_file(
+    request: Request,
     file: UploadFile = File(...),
     current_user: User = Depends(deps.get_current_user),
 ) -> Any:

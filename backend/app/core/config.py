@@ -26,6 +26,19 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: Optional[str] = None
     GEMINI_MODEL: str = "gemini-2.5-flash"
 
+    # Rate limiting. Values are limit strings understood by slowapi/limits
+    # (e.g. "5/minute", "100/hour"). Set RATE_LIMIT_ENABLED=false to disable
+    # entirely (used by the test suite).
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_LOGIN: str = "5/minute"
+    RATE_LIMIT_REGISTER: str = "5/minute"
+    RATE_LIMIT_UPLOAD: str = "30/minute"
+    RATE_LIMIT_AI: str = "15/minute"
+    # WebSocket per-connection sliding-window limits.
+    WS_MESSAGE_RATE_LIMIT: int = 20
+    WS_TYPING_RATE_LIMIT: int = 15
+    WS_RATE_LIMIT_WINDOW_SECONDS: float = 10.0
+
     model_config = SettingsConfigDict(
         env_file=".env", 
         env_file_encoding="utf-8",

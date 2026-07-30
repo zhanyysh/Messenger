@@ -3,6 +3,8 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Set, Tuple
 
 from app.api import deps
+from app.core.config import settings
+from app.core.rate_limit import WebSocketRateLimiter
 from app.crud import crud_chat, crud_message, crud_user
 from app.models.message import MessageType
 from app.schemas.message import MessageCreate
@@ -133,6 +135,34 @@ async def websocket_endpoint(
             )
         )
 
+    # Per-connection flood protection. Message-producing events (new messages,
+    # edits, deletes) hit the database and broadcast to the room, so they are
+    # throttled harder than lightweight typing indicators.
+    message_limiter = WebSocketRateLimiter(
+        settings.WS_MESSAGE_RATE_LIMIT, settings.WS_RATE_LIMIT_WINDOW_SECONDS
+    )
+    typing_limiter = WebSocketRateLimiter(
+        settings.WS_TYPING_RATE_LIMIT, settings.WS_RATE_LIMIT_WINDOW_SECONDS
+    )
+
+    async def within_message_limit() -> bool:
+        """Return True if a DB-writing event is allowed; notify the sender if not."""
+        if message_limiter.allow():
+            return True
+        try:
+            await websocket.send_text(
+                json.dumps(
+                    {
+                        "event": "rate_limited",
+                        "chat_id": chat_id,
+                        "detail": "You are sending messages too quickly. Please slow down.",
+                    }
+                )
+            )
+        except Exception:
+            pass
+        return False
+
     try:
         while True:
             data = await websocket.receive_text()
@@ -143,6 +173,8 @@ async def websocket_endpoint(
                 event_type = msg_data.get("event", "message")
 
                 if event_type == "typing":
+                    if not typing_limiter.allow():
+                        continue
                     typing_payload = {
                         "event": "typing",
                         "chat_id": chat_id,
@@ -157,6 +189,9 @@ async def websocket_endpoint(
                     message_id = msg_data.get("message_id")
                     new_content = msg_data.get("content")
                     if not message_id or not new_content:
+                        continue
+
+                    if not await within_message_limit():
                         continue
 
                     db_msg = await crud_message.get_message(db, message_id)
@@ -178,6 +213,9 @@ async def websocket_endpoint(
                 if event_type == "delete_message":
                     message_id = msg_data.get("message_id")
                     if not message_id:
+                        continue
+
+                    if not await within_message_limit():
                         continue
 
                     db_msg = await crud_message.get_message(db, message_id)
@@ -202,6 +240,9 @@ async def websocket_endpoint(
                 msg_type = MessageType.TEXT
 
             if not content:
+                continue
+
+            if not await within_message_limit():
                 continue
 
             # Save message to DB

@@ -1,11 +1,13 @@
 from typing import Any
 
 from app.api import deps
+from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.crud import crud_chat, crud_message
 from app.models.user import User
 from app.schemas.ai import AIReplySuggestionRequest, AIReplySuggestionResponse
 from app.services.gemini import GeminiAssistantError, generate_reply_suggestions
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
@@ -18,8 +20,10 @@ def _resolve_sender_name(message_sender) -> str:
 
 
 @router.post("/reply-suggestion", response_model=AIReplySuggestionResponse)
+@limiter.limit(settings.RATE_LIMIT_AI)
 async def create_reply_suggestion(
     *,
+    request: Request,
     db: AsyncSession = Depends(deps.get_db),
     suggestion_in: AIReplySuggestionRequest,
     current_user: User = Depends(deps.get_current_user),

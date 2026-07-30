@@ -4,9 +4,10 @@ from typing import Any
 from app.api import deps
 from app.core import security
 from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.crud import crud_user
 from app.schemas.token import Token
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +15,9 @@ router = APIRouter()
 
 
 @router.post("/login/access-token", response_model=Token)
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
 async def login_access_token(
+    request: Request,
     db: AsyncSession = Depends(deps.get_db),
     form_data: OAuth2PasswordRequestForm = Depends(),
 ) -> Any:
