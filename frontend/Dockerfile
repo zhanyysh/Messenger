@@ -30,7 +30,14 @@ RUN npm run build
 
 FROM nginx:1.27-alpine AS runner
 
-COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+# Cloud Run provides the port to listen on via the PORT env var (default 8080).
+# nginx:alpine renders /etc/nginx/templates/*.template with envsubst at startup.
+# NGINX_ENVSUBST_FILTER=PORT ensures only ${PORT} is substituted, leaving
+# nginx runtime variables like $uri and $host untouched.
+ENV PORT=8080
+ENV NGINX_ENVSUBST_FILTER=PORT
+
+COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 8080
