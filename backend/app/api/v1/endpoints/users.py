@@ -1,9 +1,11 @@
 from typing import Any, List
 
 from app.api import deps
+from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.crud import crud_user
 from app.schemas.user import User, UserCreate, UserProfileUpdate
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
@@ -25,8 +27,10 @@ async def search_users(
 
 
 @router.post("/", response_model=User)
+@limiter.limit(settings.RATE_LIMIT_REGISTER)
 async def create_user(
     *,
+    request: Request,
     db: AsyncSession = Depends(deps.get_db),
     user_in: UserCreate,
 ) -> Any:
